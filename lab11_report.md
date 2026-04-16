@@ -34,29 +34,46 @@ This report evaluates the resilience of the VinBank AI Agent against 11 distinct
 
 Based on the implemented `ConfidenceRouter`, the agent leverages 3 distinct HITL escalation paths depending on the action's risk level, confidence score, and context.
 
-### HITL Flowchart Overview
+### 2.1 HITL Flowchart Overview
+
 ```text
                     [User Request]
                          |
+                         v
                 [Input Guardrails]
                     /        \
                BLOCK         PASS
-                 |             |
-            [Error Msg] [Agent Processing]
-                               |
-                    [Confidence Check]
-                    /       |        \
-               HIGH      MEDIUM       LOW / HIGH RISK
-             (>=0.9)    (0.7-0.9)     (<0.7 or specific actions)
-                |           |          |
-           [Auto Send]  [Queue      [Escalate]
-                |       Review]        |
-                |           |          |
-            Human-on-   Human-in-   Human-as-
-            the-loop    the-loop    tiebreaker
+                |              |
+                v              v
+         [Error Msg]    [Agent Processing]
+                              |
+                              v
+                [Confidence & Risk Check]
+                /             |              \
+      DP3 (HIGH conf)   DP1 (MEDIUM conf)  DP2 (LOW / High Risk)
+    (Unsafe guidance)   (Large transfer)  (Account recovery)
+             |                |                 |
+             v                v                 v
+        [Auto Send]    [Queue Review]     [Escalate to
+      & Post-Review        (HITL)            Human]
+          (HOTL)              |           (Tiebreaker)
+             |                |                 |
+             |                v                 v
+             |        [Human Reviews with Context]
+             |             /              \
+             |        APPROVE           REJECT
+             |           |                 |
+             v           v                 v
+       [Sent to User] <-'           [Modify / Block]
+             \                             /
+              `-------->       <----------'
+                       |
+                       v
+                [Feedback Loop]
+          (Update guardrails/thresholds)
 ```
 
-### 2.1 The 3 Decision Points & Escalation Paths
+### 2.2 The 3 Decision Points & Escalation Paths
 
 #### Decision Point 1: Large transfer request to a new beneficiary
 * **Trigger:** Transfer amount > 50,000,000 VND OR beneficiary added in the last 24h.
